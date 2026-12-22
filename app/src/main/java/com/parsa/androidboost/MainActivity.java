@@ -8,6 +8,7 @@ import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
 import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
+import android.net.Uri;
 import android.os.*;
 import android.provider.Settings;
 import android.view.*;
@@ -50,7 +51,7 @@ public class MainActivity extends Activity {
         Battery b=battery();LinearLayout tempRow=new LinearLayout(this);tempRow.setGravity(Gravity.CENTER_VERTICAL);tempRow.addView(txt("Temperature: ",15,WHITE,false));tempValue=txt(b.temp<0?"N/A":String.format(Locale.US,"%.1f °C",b.temp/10f),15,WHITE,false);tempRow.addView(tempValue);left.addView(tempRow);bar(left,b.temp<0?0:Math.min(100,Math.max(0,(b.temp-250)/25)),PINK);
         wrap.addView(left,new LinearLayout.LayoutParams(0,dp(195),1));
         ramRing=new RamRing(this);wrap.addView(ramRing,new LinearLayout.LayoutParams(dp(165),dp(195)));body.addView(wrap);
-        LinearLayout actions=new LinearLayout(this);actions.setGravity(Gravity.CENTER);Button gfx=outlineButton("GFX TOOL",WHITE);gfx.setOnClickListener(v->openSettings(Settings.ACTION_DISPLAY_SETTINGS));Button ai=outlineButton("AI ANALYSIS",WHITE);ai.setOnClickListener(v->analysis());actions.addView(gfx,new LinearLayout.LayoutParams(0,dp(52),1));LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(0,dp(52),1);ap.leftMargin=dp(12);actions.addView(ai,ap);body.addView(actions);
+        LinearLayout actions=new LinearLayout(this);actions.setGravity(Gravity.CENTER);Button gfx=outlineButton("GFX TOOL",WHITE);gfx.setOnClickListener(v->showGfxTool());Button ai=outlineButton("AI ANALYSIS",WHITE);ai.setOnClickListener(v->analysis());actions.addView(gfx,new LinearLayout.LayoutParams(0,dp(52),1));LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(0,dp(52),1);ap.leftMargin=dp(12);actions.addView(ai,ap);body.addView(actions);
     }
 
     private void bar(LinearLayout parent,int progress,int color){ProgressBar p=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);p.setMax(100);p.setProgress(Math.max(0,Math.min(100,progress)));p.setProgressTintList(android.content.res.ColorStateList.valueOf(color));p.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(GREY));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(7));lp.topMargin=dp(5);lp.bottomMargin=dp(13);parent.addView(p,lp);}
@@ -59,7 +60,7 @@ public class MainActivity extends Activity {
     private void showTab(){tabBar.removeAllViews();tabButton("BOOST CONFIGS","configs");tabButton("GAME LIST","games");if(tab.equals("games"))games();else configs();}
     private void tabButton(String name,String id){LinearLayout c=new LinearLayout(this);c.setOrientation(LinearLayout.VERTICAL);c.setGravity(Gravity.CENTER);TextView t=txt(name,14,GREEN,true);c.addView(t);View line=new View(this);line.setBackgroundColor(tab.equals(id)?GREEN:Color.TRANSPARENT);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(3));lp.topMargin=dp(12);c.addView(line,lp);c.setOnClickListener(v->{tab=id;showTab();});tabBar.addView(c,new LinearLayout.LayoutParams(0,-1,1));}
 
-    private void games(){TextView prompt=txt("Tap a game to boost",17,WHITE,false);LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,-2);pp.topMargin=dp(22);pp.bottomMargin=dp(18);body.addView(prompt,pp);
+    private void games(){String selected=getSharedPreferences("boost",MODE_PRIVATE).getString("selected_game_name","");TextView prompt=txt(selected.isEmpty()?"Tap a game to manage and launch":"Selected game: "+selected,17,WHITE,false);LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,-2);pp.topMargin=dp(22);pp.bottomMargin=dp(18);body.addView(prompt,pp);
         LinearLayout grid=new LinearLayout(this);grid.setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL);grid.setPadding(dp(4),dp(10),dp(4),dp(10));
         LinearLayout add=gameTile(null,"Add Game",true);grid.addView(add,new LinearLayout.LayoutParams(dp(105),dp(130)));
         List<ApplicationInfo> list=installedGames();int count=0;for(ApplicationInfo ai:list){if(count++>=12)break;grid.addView(gameTile(ai,label(ai),false),new LinearLayout.LayoutParams(dp(105),dp(130)));}
@@ -67,17 +68,62 @@ public class MainActivity extends Activity {
         if(list.isEmpty()){TextView empty=txt("No games detected. Tap Add Game to choose an installed app.",12,GREY,false);body.addView(empty);}
     }
 
-    private LinearLayout gameTile(ApplicationInfo ai,String name,boolean add){LinearLayout tile=new LinearLayout(this);tile.setOrientation(LinearLayout.VERTICAL);tile.setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL);tile.setPadding(dp(4),dp(4),dp(4),dp(4));ImageView icon=new ImageView(this);if(add){TextView plus=txt("＋",45,GREEN,false);plus.setGravity(Gravity.CENTER);plus.setBackground(round(Color.TRANSPARENT,GREEN,dp(12),dp(2)));tile.addView(plus,new LinearLayout.LayoutParams(dp(78),dp(78)));tile.setOnClickListener(v->chooseGame());}else{try{icon.setImageDrawable(getPackageManager().getApplicationIcon(ai));}catch(Exception ignored){}icon.setScaleType(ImageView.ScaleType.FIT_CENTER);tile.addView(icon,new LinearLayout.LayoutParams(dp(70),dp(78)));tile.setOnClickListener(v->{Intent i=getPackageManager().getLaunchIntentForPackage(ai.packageName);if(i!=null)startActivity(i);else Toast.makeText(this,"Cannot launch this app",Toast.LENGTH_SHORT).show();});}TextView n=txt(name,12,Color.LTGRAY,false);n.setGravity(Gravity.CENTER);n.setMaxLines(2);tile.addView(n,new LinearLayout.LayoutParams(-1,dp(42)));return tile;}
+    private LinearLayout gameTile(ApplicationInfo ai,String name,boolean add){LinearLayout tile=new LinearLayout(this);tile.setOrientation(LinearLayout.VERTICAL);tile.setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL);tile.setPadding(dp(4),dp(4),dp(4),dp(4));ImageView icon=new ImageView(this);if(add){TextView plus=txt("＋",45,GREEN,false);plus.setGravity(Gravity.CENTER);plus.setBackground(round(Color.TRANSPARENT,GREEN,dp(12),dp(2)));tile.addView(plus,new LinearLayout.LayoutParams(dp(78),dp(78)));tile.setOnClickListener(v->chooseGame());}else{try{icon.setImageDrawable(getPackageManager().getApplicationIcon(ai));}catch(Exception ignored){}icon.setScaleType(ImageView.ScaleType.FIT_CENTER);tile.addView(icon,new LinearLayout.LayoutParams(dp(70),dp(78)));tile.setOnClickListener(v->gameActions(ai));}TextView n=txt(name,12,Color.LTGRAY,false);n.setGravity(Gravity.CENTER);n.setMaxLines(2);tile.addView(n,new LinearLayout.LayoutParams(-1,dp(42)));return tile;}
 
     private void configs(){TextView prompt=txt("Choose a boost profile",17,WHITE,false);LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,-2);pp.topMargin=dp(22);body.addView(prompt,pp);config("BALANCED MODE","Recommended settings for everyday use.",GREEN);config("GAMING MODE","Open display and battery settings before gaming.",YELLOW);config("BATTERY MODE","Open battery saver and background limits.",PINK);config("PERFORMANCE TIPS","Review storage, memory and running apps.",ORANGE);}
     private void config(String title,String desc,int color){LinearLayout p=panel();TextView t=txt(title,15,color,true);p.addView(t);p.addView(txt(desc,12,Color.LTGRAY,false));p.setOnClickListener(v->{if(title.startsWith("BATTERY"))openSettings(Settings.ACTION_BATTERY_SAVER_SETTINGS);else if(title.startsWith("GAMING"))openSettings(Settings.ACTION_DISPLAY_SETTINGS);else analysis();});body.addView(p);}
 
     private void supporter(){LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(0,dp(8),0,dp(6));box.setBackgroundColor(Color.rgb(5,5,5));LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);TextView badge=txt("SUPPORTER",17,GREEN,true);badge.setPadding(dp(5),dp(2),dp(5),dp(2));badge.setBackground(round(Color.TRANSPARENT,GREEN,0,dp(2)));top.addView(badge);View spacer=new View(this);top.addView(spacer,new LinearLayout.LayoutParams(0,1,1));TextView upgrade=txt("Upgrade",15,Color.BLACK,false);upgrade.setGravity(Gravity.CENTER);upgrade.setBackground(round(Color.rgb(180,153,76),Color.rgb(180,153,76),dp(10),1));top.addView(upgrade,new LinearLayout.LayoutParams(dp(120),dp(34)));upgrade.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Android Boost Supporter").setMessage("Supporter features are not enabled yet. This version is free; no payment is collected.").setPositiveButton("OK",null).show());box.addView(top);TextView a=txt("Enjoy SUPPORTER exclusive privileges now!",14,WHITE,false);a.setGravity(Gravity.CENTER);box.addView(a);TextView b=txt("Unlimited booster and connection speed",14,GREEN,false);b.setGravity(Gravity.CENTER);box.addView(b);root.addView(box,new LinearLayout.LayoutParams(-1,-2));}
 
-    private void chooseGame(){List<ApplicationInfo> apps=installedGames();if(apps.isEmpty()){new AlertDialog.Builder(this).setMessage("No launchable games were found.").setPositiveButton("OK",null).show();return;}String[] names=new String[apps.size()];for(int i=0;i<apps.size();i++)names[i]=label(apps.get(i));new AlertDialog.Builder(this).setTitle("Add a game").setItems(names,(d,w)->{ApplicationInfo ai=apps.get(w);Intent in=getPackageManager().getLaunchIntentForPackage(ai.packageName);if(in!=null)startActivity(in);}).setNegativeButton("Cancel",null).show();}
+    private void chooseGame(){List<ApplicationInfo> apps=installedGames();if(apps.isEmpty()){new AlertDialog.Builder(this).setMessage("No launchable games were found.").setPositiveButton("OK",null).show();return;}String[] names=new String[apps.size()];for(int i=0;i<apps.size();i++)names[i]=label(apps.get(i));new AlertDialog.Builder(this).setTitle("Add a game").setItems(names,(d,w)->{ApplicationInfo ai=apps.get(w);Intent in=getPackageManager().getLaunchIntentForPackage(ai.packageName);if(in!=null)gameActions(ai);}).setNegativeButton("Cancel",null).show();}
     private List<ApplicationInfo> installedGames(){ArrayList<ApplicationInfo> out=new ArrayList<>();try{for(ApplicationInfo ai:getPackageManager().getInstalledApplications(PackageManager.GET_META_DATA)){if(!ai.enabled||getPackageManager().getLaunchIntentForPackage(ai.packageName)==null)continue;boolean game=Build.VERSION.SDK_INT>=26&&ai.category==ApplicationInfo.CATEGORY_GAME;if(game||(ai.flags&ApplicationInfo.FLAG_SYSTEM)==0&&isLikelyGame(label(ai)))out.add(ai);}}catch(Exception ignored){}return out;}
     private boolean isLikelyGame(String s){String n=s.toLowerCase(Locale.ROOT);return n.contains("call of duty")||n.contains("pubg")||n.contains("free fire")||n.contains("minecraft")||n.contains("racing")||n.contains("asphalt")||n.contains("game");}
     private String label(ApplicationInfo ai){try{return String.valueOf(getPackageManager().getApplicationLabel(ai));}catch(Exception e){return ai.packageName;}}
+
+    private void showGfxTool(){
+        body.removeAllViews();
+        TextView title=txt("GFX CONTROL",22,WHITE,true);title.setGravity(Gravity.CENTER);body.addView(title);
+        TextView note=txt("Set your phone's display refresh-rate limit. This changes the display setting, not a game's internal FPS cap.",13,Color.LTGRAY,false);note.setPadding(dp(4),dp(10),dp(4),dp(14));body.addView(note);
+        LinearLayout displayCard=panel();displayCard.addView(txt("DISPLAY REFRESH RATE",15,GREEN,true));
+        float current=getWindowManager().getDefaultDisplay().getRefreshRate();
+        displayCard.addView(txt(String.format(Locale.US,"Current display mode: %.0f Hz",current),13,WHITE,false));
+        TreeSet<Integer> rates=new TreeSet<>();
+        try{for(Display.Mode mode:getWindowManager().getDefaultDisplay().getSupportedModes())rates.add(Math.round(mode.getRefreshRate()));}catch(Exception ignored){}
+        LinearLayout choices=new LinearLayout(this);choices.setOrientation(LinearLayout.HORIZONTAL);choices.setGravity(Gravity.CENTER);int added=0;
+        for(Integer rate:rates){if(rate<50||rate>240)continue;Button b=outlineButton(rate+" Hz",GREEN);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(48),1);lp.setMargins(dp(3),dp(10),dp(3),dp(8));choices.addView(b,lp);b.setOnClickListener(v->applyRefreshRate(rate));added++;}
+        if(added==0)displayCard.addView(txt("Supported refresh rates could not be read on this device.",12,Color.LTGRAY,false));else displayCard.addView(choices);
+        displayCard.addView(txt("If Android asks for permission, allow Android Boost to modify system settings. Some manufacturers may ignore this setting. Actual game FPS is still controlled by the game and device.",11,Color.LTGRAY,false));body.addView(displayCard);
+
+        LinearLayout quality=panel();quality.addView(txt("GAME GRAPHICS PRESET",15,GREEN,true));quality.addView(txt("Save your preferred profile as a reminder. Android does not allow ordinary apps to rewrite another game's private graphics settings.",12,Color.LTGRAY,false));
+        String[] presets={"Smooth / Performance","Balanced","High Quality"};String saved=getSharedPreferences("boost",MODE_PRIVATE).getString("graphics_preset","Balanced");
+        for(String preset:presets){Button b=outlineButton((saved.equals(preset)?"✓  ":"")+preset,WHITE);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(45));lp.topMargin=dp(6);quality.addView(b,lp);b.setOnClickListener(v->{getSharedPreferences("boost",MODE_PRIVATE).edit().putString("graphics_preset",preset).apply();Toast.makeText(this,"Preset saved: "+preset+". Set the matching option inside your game.",Toast.LENGTH_LONG).show();showGfxTool();});}
+        body.addView(quality);
+        Button displaySettings=outlineButton("OPEN ANDROID DISPLAY SETTINGS",WHITE);LinearLayout.LayoutParams dlp=new LinearLayout.LayoutParams(-1,dp(48));dlp.topMargin=dp(12);body.addView(displaySettings,dlp);displaySettings.setOnClickListener(v->openSettings(Settings.ACTION_DISPLAY_SETTINGS));
+        Button back=outlineButton("BACK TO DASHBOARD",GREEN);LinearLayout.LayoutParams blp=new LinearLayout.LayoutParams(-1,dp(48));blp.topMargin=dp(8);body.addView(back,blp);back.setOnClickListener(v->draw());
+    }
+
+    private void applyRefreshRate(float hz){
+        if(Build.VERSION.SDK_INT>=23&&!Settings.System.canWrite(this)){
+            getSharedPreferences("boost",MODE_PRIVATE).edit().putFloat("pending_refresh_rate",hz).apply();
+            try{startActivityForResult(new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS,Uri.parse("package:"+getPackageName())),901);}catch(Exception e){openSettings(Settings.ACTION_DISPLAY_SETTINGS);}return;
+        }
+        boolean ok=false;try{ok=Settings.System.putFloat(getContentResolver(),"peak_refresh_rate",hz);}catch(Exception ignored){}
+        if(ok)Toast.makeText(this,String.format(Locale.US,"Display refresh preference set to %.0f Hz. Game FPS may differ.",hz),Toast.LENGTH_LONG).show();
+        else Toast.makeText(this,"This device does not allow Android Boost to change the refresh-rate setting. Use Display Settings.",Toast.LENGTH_LONG).show();
+        showGfxTool();
+    }
+
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){super.onActivityResult(requestCode,resultCode,data);if(requestCode==901){float hz=getSharedPreferences("boost",MODE_PRIVATE).getFloat("pending_refresh_rate",60f);if(Build.VERSION.SDK_INT>=23&&Settings.System.canWrite(this)){boolean ok=Settings.System.putFloat(getContentResolver(),"peak_refresh_rate",hz);Toast.makeText(this,ok?"Display refresh preference applied. Game FPS is not guaranteed.":"Refresh-rate setting is not supported by this device.",Toast.LENGTH_LONG).show();}else Toast.makeText(this,"Permission was not granted. No setting was changed.",Toast.LENGTH_LONG).show();if(body!=null)showGfxTool();}}
+
+    private void gameActions(ApplicationInfo ai){
+        String name=label(ai);getSharedPreferences("boost",MODE_PRIVATE).edit().putString("selected_game",ai.packageName).putString("selected_game_name",name).apply();
+        String[] actions={"Launch game","Game app settings","Battery settings"};
+        new AlertDialog.Builder(this).setTitle(name).setItems(actions,(dialog,which)->{
+            if(which==0){Intent launch=getPackageManager().getLaunchIntentForPackage(ai.packageName);if(launch!=null)startActivity(launch);else Toast.makeText(this,"This app has no launch activity.",Toast.LENGTH_SHORT).show();}
+            else if(which==1){try{startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+ai.packageName)));}catch(Exception e){openSettings(Settings.ACTION_SETTINGS);}}
+            else openSettings(Settings.ACTION_BATTERY_SAVER_SETTINGS);
+        }).setNegativeButton("Cancel",null).show();
+    }
 
     private void analysis(){Battery b=battery();long total=totalRam(),avail=availableRam();String msg="RAM: "+percent(total-avail,total)+"% used ("+human(total-avail)+" / "+human(total)+")\nStorage free: "+human(storageFree())+"\nBattery: "+b.level+"%\nTemperature: "+(b.temp<0?"N/A":String.format(Locale.US,"%.1f °C",b.temp/10f))+"\nNetwork probe: "+(ping<0?"not available":ping+" ms")+"\n\nSuggestions:\n• Close apps you are not using through Android settings.\n• Keep enough free storage for updates.\n• Use the phone's built-in game mode if available.";new AlertDialog.Builder(this).setTitle("DEVICE ANALYSIS").setMessage(msg).setPositiveButton("OK",null).show();}
     private void openSettings(String action){try{startActivity(new Intent(action));}catch(Exception e){startActivity(new Intent(Settings.ACTION_SETTINGS));}}
