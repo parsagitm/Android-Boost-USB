@@ -1,45 +1,35 @@
-
-name: Android APK Builder
+name: Android Boost 2.0 APK Builder
 
 on:
   workflow_dispatch:
   push:
     branches:
-      - main
+      - '**'
 
 jobs:
   build:
-    name: Build Android APK
+    name: Build Android Boost APK
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
-
-      - name: Setup JDK
+      - name: Setup JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-
       - name: Verify Android SDK
-        run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          test -d "$ANDROID_HOME/platforms/android-35"
-
-      - name: Build APK
-        run: gradle --no-daemon assembleDebug --stacktrace --info
-
-      - name: Upload APK
+        run: test -d "$ANDROID_HOME/platforms/android-35"
+      - name: Build debug APK
+        run: gradle --no-daemon assembleDebug --stacktrace
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AndroidBoostUSB-APK
+          name: AndroidBoost-2.0.0-APK
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
-          

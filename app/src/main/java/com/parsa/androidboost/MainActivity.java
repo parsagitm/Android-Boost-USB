@@ -1,592 +1,338 @@
 package com.parsa.androidboost;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.app.ActivityManager;
-import android.content.Context;
-import android.content.Intent;
+import android.content.*;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.net.Uri;
-import android.os.Build;
-import android.os.Bundle;
-import android.os.Environment;
-import android.os.StatFs;
-import android.os.BatteryManager;
+import android.os.*;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
-import android.view.MotionEvent;
 import android.view.animation.DecelerateInterpolator;
-import android.widget.Button;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.TextView;
-
+import android.widget.*;
 import java.io.File;
-import java.util.List;
-import java.util.Locale;
-import java.util.ArrayList;
+import java.util.*;
 
 public class MainActivity extends Activity {
+    private static final int BG = Color.rgb(7, 12, 27);
+    private static final int PANEL = Color.rgb(20, 32, 57);
+    private static final int BLUE = Color.rgb(93, 196, 255);
+    private static final int PURPLE = Color.rgb(166, 133, 255);
+    private static final int GOLD = Color.rgb(255, 211, 112);
+    private static final int WHITE = Color.rgb(244, 248, 255);
+    private static final int MUTED = Color.rgb(157, 177, 205);
+    private LinearLayout root, content;
+    private String currentPage = "home";
+    private final Handler handler = new Handler(Looper.getMainLooper());
 
-    private LinearLayout content;
-
-    private static final int BG = Color.rgb(4, 12, 29);
-    private static final int BLUE = Color.rgb(76, 210, 255);
-    private static final int GOLD = Color.rgb(255, 220, 105);
-    private static final int WHITE = Color.WHITE;
-    private static final int MUTED = Color.rgb(190, 211, 232);
-
-    static class AppEntry {
-        String label, packageName, reason;
-        AppEntry(String l, String p, String r) {
-            label = l;
-            packageName = p;
-            reason = r;
-        }
-    }
-
-    @Override
-    public void onCreate(Bundle state) {
+    @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        buildHome();
+        getWindow().setStatusBarColor(Color.rgb(7, 12, 27));
+        getWindow().setNavigationBarColor(Color.rgb(7, 12, 27));
+        getWindow().getDecorView().setSystemUiVisibility(0);
+        render("home");
     }
 
-    private void buildHome() {
+    @Override protected void onResume() { super.onResume(); }
+
+    private void render(String page) {
+        currentPage = page;
+        root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackground(gradient(new int[]{Color.rgb(7,12,27), Color.rgb(15,22,48), Color.rgb(8,14,31)}, 0, 0));
+        setContentView(root);
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
-        scroll.setBackground(makeGradient(
-            new int[]{Color.rgb(3, 10, 27), Color.rgb(5, 27, 53), Color.rgb(4, 12, 29)},
-            0, 0, 0, 0, 0
-        ));
-
+        scroll.setClipToPadding(false);
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(18), dp(18), dp(18), dp(26));
+        content.setPadding(dp(18), dp(14), dp(18), dp(24));
         scroll.addView(content);
-        setContentView(scroll);
-
-        LinearLayout top = new LinearLayout(this);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        top.setOrientation(LinearLayout.HORIZONTAL);
-
-        TextView version = text("👑  V1.0.0", 14, GOLD, true);
-        version.setPadding(dp(14), dp(9), dp(14), dp(9));
-        version.setBackground(makeGradient(
-            new int[]{Color.argb(100, 30, 55, 85), Color.argb(70, 20, 35, 65)},
-            dp(22), dp(1), Color.argb(180, 255, 220, 105), 0, 0
-        ));
-        top.addView(version);
-
-        View spacer = new View(this);
-        top.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1));
-
-        TextView settings = text("⚙", 27, BLUE, true);
-        settings.setGravity(Gravity.CENTER);
-        settings.setBackground(makeGradient(
-            new int[]{Color.argb(130, 30, 95, 150), Color.argb(90, 10, 40, 85)},
-            dp(40), dp(1), Color.argb(150, 100, 215, 255), dp(4), dp(4)
-        ));
-        settings.setOnClickListener(v -> openSettings(android.provider.Settings.ACTION_SETTINGS));
-        top.addView(settings, new LinearLayout.LayoutParams(dp(52), dp(52)));
-        content.addView(top);
-
-        TextView robot = text("🤖", 54, BLUE, true);
-        robot.setGravity(Gravity.CENTER);
-        robot.setShadowLayer(dp(18), 0, 0, BLUE);
-        LinearLayout.LayoutParams robotLp = new LinearLayout.LayoutParams(-1, -2);
-        robotLp.topMargin = dp(8);
-        content.addView(robot, robotLp);
-
-        TextView title = text("Android Boost", 34, WHITE, true);
-        title.setGravity(Gravity.CENTER);
-        title.setShadowLayer(dp(15), 0, 0, BLUE);
-        content.addView(title);
-
-        TextView subtitle = text("SMART DEVICE OPTIMIZER  •  هوشمند، سریع، ساده", 12, MUTED, false);
-        subtitle.setGravity(Gravity.CENTER);
-        content.addView(subtitle);
-
-        addDeviceHero();
-
-        addFeatureRow(
-            "▦", "داشبورد RAM و حافظه",
-            "مشاهده وضعیت دستگاه", BLUE,
-            () -> showDashboard(),
-            "⚡", "بهینه‌سازی هوشمند",
-            "ابزارهای پیشنهادی گوشی", GOLD,
-            () -> showSmartOptimizer()
-        );
-
-        addFeatureRow(
-            "⬡", "اسکن برنامه‌ها",
-            "بررسی نام برنامه‌های مشکوک", GOLD,
-            () -> scanApps(),
-            "▣", "مدیریت باتری",
-            "رفتن به تنظیمات باتری", BLUE,
-            () -> openSettings(android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS)
-        );
-
-        LinearLayout tip = panel();
-        TextView tipTitle = text("💡  نکته طلایی", 16, GOLD, true);
-        tip.addView(tipTitle);
-        tip.addView(text(
-            "برای بهتر شدن عملکرد گوشی، برنامه‌های غیرضروری را از تنظیمات باتری و برنامه‌ها مدیریت کن.",
-            13, WHITE, false
-        ));
-        content.addView(tip);
-
-        TextView footer = text("ساخته‌شده برای تجربه بهتر اندروید  •  Android Boost", 11, MUTED, false);
-        footer.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams footerLp = new LinearLayout.LayoutParams(-1, -2);
-        footerLp.topMargin = dp(16);
-        content.addView(footer, footerLp);
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        addHeader();
+        switch (page) {
+            case "ram": showRam(); break;
+            case "cleaner": showCleaner(); break;
+            case "games": showGames(); break;
+            case "battery": showBattery(); break;
+            case "system": showSystem(); break;
+            case "apps": showApps(); break;
+            default: showHome(); break;
+        }
+        addBottomNav();
     }
 
-    private void addDeviceHero() {
-        LinearLayout hero = panel();
-        LinearLayout.LayoutParams heroLp = new LinearLayout.LayoutParams(-1, -2);
-        heroLp.setMargins(0, dp(22), 0, dp(8));
-        hero.setLayoutParams(heroLp);
-
-        TextView heading = text("وضعیت دستگاه شما", 18, GOLD, true);
-        hero.addView(heading);
-
-        ActivityManager manager = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
-        long totalRam = 0, freeRam = 0;
-        if (manager != null) {
-            ActivityManager.MemoryInfo info = new ActivityManager.MemoryInfo();
-            manager.getMemoryInfo(info);
-            totalRam = info.totalMem;
-            freeRam = info.availMem;
-        }
-
-        File path = Environment.getDataDirectory();
-        StatFs stat = new StatFs(path.getPath());
-        long totalStorage = stat.getBlockSizeLong() * stat.getBlockCountLong();
-        long freeStorage = stat.getAvailableBlocksLong() * stat.getBlockSizeLong();
-
+    private void addHeader() {
         LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-
-        LinearLayout left = new LinearLayout(this);
-        left.setOrientation(LinearLayout.VERTICAL);
-        left.setGravity(Gravity.CENTER);
-        TextView ramIcon = text("◉", 43, BLUE, true);
-        ramIcon.setGravity(Gravity.CENTER);
-        ramIcon.setShadowLayer(dp(12), 0, 0, BLUE);
-        left.addView(ramIcon);
-        TextView ramFree = text(percentage(freeRam, totalRam) + "%", 27, WHITE, true);
-        ramFree.setGravity(Gravity.CENTER);
-        left.addView(ramFree);
-        TextView ramLabel = text("RAM آزاد", 12, MUTED, false);
-        ramLabel.setGravity(Gravity.CENTER);
-        left.addView(ramLabel);
-        row.addView(left, new LinearLayout.LayoutParams(0, -2, 1));
-
-        View divider = new View(this);
-        divider.setBackgroundColor(Color.argb(130, 85, 195, 245));
-        row.addView(divider, new LinearLayout.LayoutParams(dp(1), dp(125)));
-
-        LinearLayout right = new LinearLayout(this);
-        right.setOrientation(LinearLayout.VERTICAL);
-        right.setPadding(dp(14), 0, 0, 0);
-        right.addView(text("📱  " + Build.MANUFACTURER + " " + Build.MODEL, 13, WHITE, true));
-        right.addView(text("🤖  Android " + Build.VERSION.RELEASE, 13, MUTED, false));
-        right.addView(text("▦  RAM: " + formatSize(totalRam), 13, MUTED, false));
-        right.addView(text("▤  حافظه: " + formatSize(totalStorage), 13, MUTED, false));
-        right.addView(text("فضای خالی: " + formatSize(freeStorage), 12, GOLD, true));
-        row.addView(right, new LinearLayout.LayoutParams(0, -2, 2));
-        hero.addView(row);
-        content.addView(hero);
+        TextView logo = label("◈", 27, BLUE, true);
+        logo.setGravity(Gravity.CENTER);
+        logo.setBackground(glass(42, BLUE));
+        row.addView(logo, new LinearLayout.LayoutParams(dp(46), dp(46)));
+        LinearLayout names = new LinearLayout(this);
+        names.setOrientation(LinearLayout.VERTICAL);
+        names.setPadding(dp(10), 0, 0, 0);
+        names.addView(label("ANDROID BOOST", 17, WHITE, true));
+        names.addView(label("SMART DEVICE OPTIMIZER  •  v2.0.0", 9, MUTED, true));
+        row.addView(names, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView refresh = label("⟳", 25, GOLD, true);
+        refresh.setGravity(Gravity.CENTER);
+        refresh.setBackground(glass(42, GOLD));
+        refresh.setOnClickListener(v -> render(currentPage));
+        row.addView(refresh, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        content.addView(row);
+        space(12);
     }
 
-    private void addFeatureRow(
-        String icon1, String title1, String desc1, int color1, Runnable action1,
-        String icon2, String title2, String desc2, int color2, Runnable action2
-    ) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-
-        row.addView(featureCard(icon1, title1, desc1, color1, action1),
-            new LinearLayout.LayoutParams(0, dp(145), 1));
-
-        View gap = new View(this);
-        row.addView(gap, new LinearLayout.LayoutParams(dp(10), 1));
-
-        row.addView(featureCard(icon2, title2, desc2, color2, action2),
-            new LinearLayout.LayoutParams(0, dp(145), 1));
-
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.topMargin = dp(10);
-        content.addView(row, lp);
+    private void showHome() {
+        TextView welcome = label("سلام! وضعیت گوشی آماده بررسی است.", 17, WHITE, true);
+        content.addView(welcome);
+        content.addView(label("نمای زنده از حافظه، فضای ذخیره‌سازی و باتری", 12, MUTED, false));
+        space(10);
+        addDeviceCard();
+        LinearLayout boost = card();
+        boost.setGravity(Gravity.CENTER);
+        TextView bolt = label("⚡", 30, GOLD, true); bolt.setGravity(Gravity.CENTER);
+        boost.addView(bolt);
+        TextView bt = label("SMART BOOST", 23, WHITE, true); bt.setGravity(Gravity.CENTER);
+        boost.addView(bt);
+        TextView bd = label("بررسی سریع و پاک‌سازی امن فایل‌های موقت خود برنامه", 11, MUTED, false); bd.setGravity(Gravity.CENTER);
+        boost.addView(bd);
+        Button run = actionButton("اجرای بهینه‌سازی امن", BLUE);
+        run.setOnClickListener(v -> runSafeBoost());
+        boost.addView(run);
+        content.addView(boost);
+        section("ابزارهای هوشمند", "همه امکانات در یک جا");
+        feature("◉", "مدیریت RAM", "مصرف حافظه و وضعیت سیستم", BLUE, "ram");
+        feature("▤", "پاک‌سازی حافظه", "بررسی فضای ذخیره‌سازی و کش", PURPLE, "cleaner");
+        feature("🎮", "Game Booster", "پیدا کردن و اجرای بازی‌ها", GOLD, "games");
+        feature("▱", "مدیریت باتری", "دما، شارژ و وضعیت باتری", BLUE, "battery");
+        feature("▦", "اطلاعات سیستم", "پردازنده، اندروید و سخت‌افزار", PURPLE, "system");
+        feature("▣", "برنامه‌های نصب‌شده", "فهرست برنامه‌ها و مدیریت آن‌ها", GOLD, "apps");
+        addNote("شفافیت مهم است", "اندروید به برنامه‌های عادی اجازه بستن اجباری برنامه‌های دیگر یا پاک‌کردن کش آن‌ها را نمی‌دهد. این ابزار فقط کارهای مجاز و قابل‌تأیید را انجام می‌دهد.");
     }
 
-    private LinearLayout featureCard(String icon, String title, String desc, int accent, Runnable action) {
-        LinearLayout card = panel();
-        card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setPadding(dp(12), dp(12), dp(12), dp(12));
-        card.addView(text(icon, 31, accent, true));
-        card.addView(text(title, 14, WHITE, true));
-        card.addView(text(desc, 11, MUTED, false));
-        card.setOnClickListener(v -> action.run());
-        card.setFocusable(true);
-        return card;
+    private void addDeviceCard() {
+        LinearLayout p = card();
+        p.addView(label("وضعیت دستگاه شما", 16, GOLD, true));
+        long total = totalRam(), avail = availableRam();
+        long used = Math.max(0, total - avail);
+        int pct = percent(used, total);
+        p.addView(label(Build.MANUFACTURER + "  " + Build.MODEL, 13, WHITE, true));
+        p.addView(label("Android " + Build.VERSION.RELEASE + "  •  API " + Build.VERSION.SDK_INT, 11, MUTED, false));
+        addMeter(p, "RAM", pct, BLUE, human(used) + " / " + human(total));
+        long st = storageTotal(), sf = storageFree();
+        addMeter(p, "حافظه داخلی", percent(st - sf, st), PURPLE, human(sf) + " آزاد از " + human(st));
+        Battery b = battery();
+        addMeter(p, "باتری", b.level, GOLD, b.level + "%  •  " + (b.temp >= 0 ? String.format(Locale.US, "%.1f°C", b.temp / 10f) : "دمای نامشخص"));
+        content.addView(p);
     }
 
-    private void showSmartOptimizer() {
-        content.removeAllViews();
-        addPageTitle("بهینه‌سازی هوشمند");
-
-        addPanel("دستگاه شناسایی شد",
-            "برند: " + detectBrand() +
-            "\nمدل: " + Build.MODEL +
-            "\nنسخه اندروید: " + Build.VERSION.RELEASE +
-            "\nنسخه سیستم: " + Build.DISPLAY);
-
-        ActivityManager manager = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
-        long totalRam = 0, freeRam = 0;
-        if (manager != null) {
-            ActivityManager.MemoryInfo info = new ActivityManager.MemoryInfo();
-            manager.getMemoryInfo(info);
-            totalRam = info.totalMem;
-            freeRam = info.availMem;
-        }
-
-        File path = Environment.getDataDirectory();
-        StatFs stat = new StatFs(path.getPath());
-        long totalStorage = stat.getBlockSizeLong() * stat.getBlockCountLong();
-        long freeStorage = stat.getAvailableBlocksLong() * stat.getBlockSizeLong();
-
-        addPanel("گزارش بررسی",
-            "RAM کل: " + formatSize(totalRam) +
-            "\nRAM آزاد: " + formatSize(freeRam) +
-            "\nفضای کل: " + formatSize(totalStorage) +
-            "\nفضای خالی: " + formatSize(freeStorage));
-
-        addPanel("اقدامات پیشنهادی",
-            "هر ابزار را جداگانه انتخاب کن. قبل از باز شدن تنظیمات، اجازه می‌گیریم.");
-
-        addAction("مدیریت برنامه‌ها",
-            "مشاهده برنامه‌ها و مدیریت دسترسی و اجرای آن‌ها از تنظیمات اندروید.",
-            android.provider.Settings.ACTION_APPLICATION_SETTINGS);
-
-        addAction("مدیریت مصرف باتری",
-            "مشاهده تنظیمات باتری و محدودیت فعالیت پس‌زمینه برنامه‌ها.",
-            android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS);
-
-        addAction("مدیریت حافظه داخلی",
-            "بررسی فضای ذخیره‌سازی و پاک‌سازی فایل‌های غیرضروری توسط خود کاربر.",
-            android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS);
-
-        String manufacturer = Build.MANUFACTURER.toLowerCase(Locale.ROOT);
-        if (manufacturer.contains("samsung")) {
-            addVendorAction("ابزار Device Care سامسونگ",
-                "باز کردن ابزار مراقبت از دستگاه سامسونگ، در صورت نصب بودن.",
-                "com.samsung.android.lool");
-        } else if (manufacturer.contains("xiaomi") || manufacturer.contains("redmi") || manufacturer.contains("poco")) {
-            addVendorAction("ابزار امنیت شیائومی",
-                "باز کردن برنامه امنیتی رسمی گوشی، در صورت موجود بودن.",
-                "com.miui.securitycenter");
-        }
-
-        addButton("بررسی دوباره گوشی", () -> showSmartOptimizer());
-        addButton("بازگشت به خانه", () -> buildHome());
+    private void showRam() {
+        pageTitle("مدیریت حافظه RAM", "آمار حافظه در دسترس سیستم");
+        long total = totalRam(), avail = availableRam(), used = Math.max(0, total - avail);
+        LinearLayout p = card();
+        p.addView(label(percent(used, total) + "%", 38, BLUE, true));
+        p.addView(label("میزان استفاده از RAM", 13, MUTED, false));
+        addMeter(p, "مصرف‌شده", percent(used,total), BLUE, human(used));
+        addMeter(p, "آزاد و در دسترس", percent(avail,total), PURPLE, human(avail));
+        p.addView(label("مجموع حافظه: " + human(total), 12, WHITE, false));
+        content.addView(p);
+        addNote("نکته", "RAM آزاد بیشتر همیشه به معنی سرعت بالاتر نیست. اندروید از حافظه آزاد برای نگه‌داشتن برنامه‌های پرکاربرد استفاده می‌کند.");
+        addActionCard("تنظیمات برنامه‌ها", "برنامه‌های پرمصرف را بررسی و در صورت نیاز محدود کن.", Settings.ACTION_APPLICATION_SETTINGS);
+        addActionCard("تنظیمات باتری", "محدودیت فعالیت پس‌زمینه را برای برنامه‌های غیرضروری بررسی کن.", Settings.ACTION_BATTERY_SAVER_SETTINGS);
     }
 
-    private String detectBrand() {
-        String brand = Build.MANUFACTURER.toLowerCase(Locale.ROOT);
-        String model = Build.MODEL.toLowerCase(Locale.ROOT);
-        if (brand.contains("samsung")) return "Samsung Galaxy / One UI";
-        if (brand.contains("xiaomi") || brand.contains("redmi") || brand.contains("poco") ||
-            model.contains("redmi") || model.contains("poco")) return "Xiaomi / Redmi / POCO";
-        if (brand.contains("google")) return "Google Pixel";
-        if (brand.contains("huawei")) return "Huawei";
-        if (brand.contains("honor")) return "HONOR";
-        if (brand.contains("oppo")) return "OPPO";
-        if (brand.contains("vivo")) return "Vivo";
-        if (brand.contains("realme")) return "Realme";
-        if (brand.contains("motorola")) return "Motorola";
-        return Build.MANUFACTURER + " / Android";
-    }
-
-    private void addAction(String title, String description, String action) {
-        LinearLayout p = panel();
-        p.addView(text(title, 16, GOLD, true));
-        p.addView(text(description, 13, WHITE, false));
-        Button execute = button("بررسی و اجرای این اقدام");
-        execute.setOnClickListener(v -> new AlertDialog.Builder(this)
-            .setTitle(title)
-            .setMessage(description + "\n\nاین اقدام تنظیمات گوشی را باز می‌کند. تغییرات را خودت انجام بده.")
+    private void showCleaner() {
+        pageTitle("پاک‌سازی هوشمند", "بررسی امن فضای ذخیره‌سازی");
+        long total = storageTotal(), free = storageFree(), used = Math.max(0,total-free);
+        LinearLayout p = card();
+        p.addView(label(human(free), 32, BLUE, true));
+        p.addView(label("فضای خالی از " + human(total), 12, MUTED, false));
+        addMeter(p, "فضای اشغال‌شده", percent(used,total), PURPLE, human(used));
+        addMeter(p, "فضای آزاد", percent(free,total), BLUE, human(free));
+        p.addView(label("کش اختصاصی Android Boost: " + human(folderSize(getCacheDir())), 12, WHITE, false));
+        content.addView(p);
+        Button clear = actionButton("پاک‌سازی کش خود برنامه", GOLD);
+        clear.setOnClickListener(v -> new android.app.AlertDialog.Builder(this)
+            .setTitle("پاک‌سازی کش Android Boost")
+            .setMessage("فقط فایل‌های موقت همین برنامه حذف می‌شوند. فایل‌های شخصی و کش برنامه‌های دیگر دست‌نخورده می‌مانند.")
             .setNegativeButton("لغو", null)
-            .setPositiveButton("ادامه", (d, w) -> openSettings(action))
+            .setPositiveButton("پاک‌سازی", (d,w) -> { deleteContents(getCacheDir()); render("cleaner"); Toast.makeText(this,"کش موقت برنامه پاک شد",Toast.LENGTH_SHORT).show(); })
             .show());
-        p.addView(execute);
-        content.addView(p);
+        content.addView(clear);
+        addActionCard("مدیریت فضای ذخیره‌سازی", "بررسی فایل‌های حجیم و پاک‌سازی توسط ابزار خود اندروید.", Settings.ACTION_INTERNAL_STORAGE_SETTINGS);
+        addActionCard("مدیریت برنامه‌ها", "برای پاک‌کردن کش برنامه‌های دیگر از صفحه اطلاعات همان برنامه استفاده کن.", Settings.ACTION_APPLICATION_SETTINGS);
+        addNote("محدودیت اندروید", "این برنامه بدون دسترسی ویژه نمی‌تواند کش یا فایل‌های خصوصی برنامه‌های دیگر را حذف کند. هیچ فایل شخصی به‌صورت خودکار پاک نمی‌شود.");
     }
 
-    private void addVendorAction(String title, String description, String packageName) {
-        LinearLayout p = panel();
-        p.addView(text(title, 16, GOLD, true));
-        p.addView(text(description, 13, WHITE, false));
-        Button execute = button("باز کردن ابزار سازنده");
-        execute.setOnClickListener(v -> new AlertDialog.Builder(this)
-            .setTitle(title)
-            .setMessage(description + "\n\nاجازه می‌دهی برنامه سازنده باز شود؟")
-            .setNegativeButton("لغو", null)
-            .setPositiveButton("باز کن", (d, w) -> {
-                try {
-                    Intent launch = getPackageManager().getLaunchIntentForPackage(packageName);
-                    if (launch != null) startActivity(launch);
-                    else openSettings(android.provider.Settings.ACTION_SETTINGS);
-                } catch (Exception e) {
-                    openSettings(android.provider.Settings.ACTION_SETTINGS);
-                }
-            }).show());
-        p.addView(execute);
-        content.addView(p);
-    }
-
-    private void openSettings(String action) {
-        try {
-            startActivity(new Intent(action));
-        } catch (Exception e) {
-            try {
-                startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));
-            } catch (Exception ignored) {
-                new AlertDialog.Builder(this)
-                    .setMessage("باز کردن تنظیمات این دستگاه ممکن نشد.")
-                    .setPositiveButton("باشه", null).show();
-            }
-        }
-    }
-
-    private void showDashboard() {
-        content.removeAllViews();
-        addPageTitle("داشبورد RAM و حافظه");
-
-        ActivityManager manager = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
-        long totalRam = 0, freeRam = 0;
-        if (manager != null) {
-            ActivityManager.MemoryInfo info = new ActivityManager.MemoryInfo();
-            manager.getMemoryInfo(info);
-            totalRam = info.totalMem;
-            freeRam = info.availMem;
-        }
-        long usedRam = Math.max(0, totalRam - freeRam);
-        addPanel("حافظه RAM",
-            "کل حافظه: " + formatSize(totalRam) +
-            "\nمصرف‌شده: " + formatSize(usedRam) +
-            "\nآزاد: " + formatSize(freeRam) +
-            "\nدرصد استفاده: " + percentage(usedRam, totalRam) + "%");
-
-        File path = Environment.getDataDirectory();
-        StatFs stat = new StatFs(path.getPath());
-        long totalStorage = stat.getBlockSizeLong() * stat.getBlockCountLong();
-        long freeStorage = stat.getAvailableBlocksLong() * stat.getBlockSizeLong();
-        long usedStorage = totalStorage - freeStorage;
-        addPanel("حافظه داخلی",
-            "کل حافظه: " + formatSize(totalStorage) +
-            "\nاشغال‌شده: " + formatSize(usedStorage) +
-            "\nفضای خالی: " + formatSize(freeStorage) +
-            "\nدرصد استفاده: " + percentage(usedStorage, totalStorage) + "%");
-
-        Intent batteryIntent = registerReceiver(null,
-            new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-        String battery = "اطلاعات باتری در دسترس نیست.";
-        if (batteryIntent != null) {
-            int level = batteryIntent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
-            int scale = batteryIntent.getIntExtra(BatteryManager.EXTRA_SCALE, -1);
-            if (level >= 0 && scale > 0) battery = "شارژ باتری: " + (level * 100 / scale) + "%";
-        }
-        addPanel("وضعیت باتری", battery);
-        addButton("به‌روزرسانی اطلاعات", () -> showDashboard());
-        addButton("بازگشت به خانه", () -> buildHome());
-    }
-
-    private void scanApps() {
+    private void showGames() {
+        pageTitle("Game Booster", "بازی‌های قابل اجرا روی دستگاه");
+        List<ApplicationInfo> games = new ArrayList<>();
         PackageManager pm = getPackageManager();
-        List<PackageInfo> installed;
         try {
-            installed = pm.getInstalledPackages(PackageManager.GET_PERMISSIONS);
-        } catch (Exception e) {
-            content.removeAllViews();
-            addPageTitle("نتیجه اسکن");
-            addPanel("خطا", "دریافت فهرست برنامه‌ها ناموفق بود.");
-            addButton("بازگشت به خانه", () -> buildHome());
-            return;
-        }
-
-        int total = installed.size();
-        ArrayList<AppEntry> flagged = new ArrayList<>();
-        String[] terms = {"spy", "stealer", "keylogger", "trojan", "malware", "hacktool", "rattool"};
-
-        for (PackageInfo pi : installed) {
-            if (pi.applicationInfo == null) continue;
-            String pkg = pi.packageName == null ? "" : pi.packageName.toLowerCase(Locale.ROOT);
-            String label;
-            try {
-                label = pm.getApplicationLabel(pi.applicationInfo).toString();
-            } catch (Exception e) {
-                label = pkg;
+            for (ApplicationInfo ai : pm.getInstalledApplications(PackageManager.GET_META_DATA)) {
+                if (!ai.enabled || (ai.flags & ApplicationInfo.FLAG_SYSTEM) != 0) continue;
+                boolean game = Build.VERSION.SDK_INT >= 26 && ai.category == ApplicationInfo.CATEGORY_GAME;
+                String n = String.valueOf(pm.getApplicationLabel(ai)).toLowerCase(Locale.ROOT);
+                if (game || n.contains("game") || n.contains("racing") || n.contains("pubg") || n.contains("free fire")) games.add(ai);
             }
-            String combined = (pkg + " " + label).toLowerCase(Locale.ROOT);
-            for (String term : terms) {
-                if (combined.contains(term)) {
-                    flagged.add(new AppEntry(label, pi.packageName,
-                        "نام یا شناسه مشکوک است؛ این به معنی ویروس قطعی نیست."));
-                    break;
-                }
-            }
+        } catch (Exception ignored) {}
+        addNote("حالت بازی", "این بخش بازی‌ها را پیدا و اجرا می‌کند. کنترل FPS، فرکانس CPU یا بستن اجباری برنامه‌های دیگر بدون پشتیبانی سازنده یا دسترسی سیستمی ممکن نیست.");
+        if (games.isEmpty()) addNote("بازی‌ای پیدا نشد", "ممکن است بعضی بازی‌ها در فهرست عمومی اندروید با دسته‌بندی بازی ثبت نشده باشند.");
+        for (ApplicationInfo ai : games) {
+            String name = String.valueOf(pm.getApplicationLabel(ai));
+            LinearLayout p = card();
+            p.addView(label("🎮  " + name, 15, WHITE, true));
+            p.addView(label(ai.packageName, 10, MUTED, false));
+            Button launch = actionButton("اجرای بازی", GOLD);
+            launch.setOnClickListener(v -> { Intent i = pm.getLaunchIntentForPackage(ai.packageName); if (i != null) startActivity(i); else Toast.makeText(this,"اجرای این بازی ممکن نیست",Toast.LENGTH_SHORT).show(); });
+            p.addView(launch);
+            content.addView(p);
         }
-
-        content.removeAllViews();
-        addPageTitle("نتیجه اسکن");
-        addPanel("گزارش اسکن",
-            "برنامه‌های بررسی‌شده: " + total +
-            "\nموارد نیازمند بررسی: " + flagged.size() +
-            "\nاین اسکن ساده است و جای آنتی‌ویروس معتبر را نمی‌گیرد.");
-
-        if (flagged.isEmpty()) {
-            addPanel("نتیجه",
-                "موردی بر اساس نام برنامه‌ها پیدا نشد. این نتیجه تضمین پاک بودن دستگاه نیست.");
-        }
-        for (AppEntry app : flagged) addAppCard(app);
-        addButton("بازگشت به خانه", () -> buildHome());
+        addActionCard("مزاحم نشوید", "تنظیمات اعلان‌ها را برای زمان بازی شخصی‌سازی کن.", Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS);
+        addActionCard("تنظیمات نمایشگر", "نرخ نوسازی و روشنایی را از تنظیمات دستگاه بررسی کن.", Settings.ACTION_DISPLAY_SETTINGS);
     }
 
-    private void addAppCard(AppEntry app) {
-        LinearLayout p = panel();
-        p.addView(text(app.label, 17, WHITE, true));
-        p.addView(text(app.packageName, 12, MUTED, false));
-        p.addView(text(app.reason, 13, MUTED, false));
-        Button uninstall = button("بررسی و حذف برنامه");
-        uninstall.setOnClickListener(v -> new AlertDialog.Builder(this)
-            .setTitle("بررسی برنامه")
-            .setMessage("این برنامه فقط به دلیل نام یا شناسه علامت‌گذاری شده است. حذف آن با خود شماست.")
-            .setNegativeButton("لغو", null)
-            .setPositiveButton("رفتن به حذف برنامه", (d, w) -> {
-                try {
-                    startActivity(new Intent(Intent.ACTION_DELETE,
-                        Uri.parse("package:" + app.packageName)));
-                } catch (Exception ignored) {}
-            }).show());
-        p.addView(uninstall);
+    private void showBattery() {
+        pageTitle("مدیریت باتری", "اطلاعات دریافتی از سیستم اندروید");
+        Battery b = battery();
+        LinearLayout p = card();
+        p.addView(label(b.level + "%", 40, GOLD, true));
+        p.addView(label("سطح شارژ", 12, MUTED, false));
+        p.addView(label("دما: " + (b.temp >= 0 ? String.format(Locale.US,"%.1f°C",b.temp/10f) : "نامشخص"), 14, WHITE, true));
+        p.addView(label("ولتاژ: " + (b.voltage > 0 ? b.voltage + " mV" : "نامشخص"), 12, MUTED, false));
+        p.addView(label("وضعیت: " + b.status, 12, MUTED, false));
+        p.addView(label("سلامت گزارش‌شده: " + b.health, 12, MUTED, false));
+        content.addView(p);
+        addActionCard("تنظیمات باتری", "مصرف برنامه‌ها و حالت ذخیره انرژی را بررسی کن.", Settings.ACTION_BATTERY_SAVER_SETTINGS);
+        addNote("درباره سلامت باتری", "درصد سلامت دقیق باتری در همه گوشی‌ها از API عمومی اندروید قابل دریافت نیست. این صفحه فقط اطلاعاتی را نشان می‌دهد که خود سیستم گزارش می‌کند.");
+    }
+
+    private void showSystem() {
+        pageTitle("اطلاعات سیستم", "مشخصات سخت‌افزاری و نرم‌افزاری");
+        LinearLayout p = card();
+        info(p,"سازنده",Build.MANUFACTURER);
+        info(p,"مدل",Build.MODEL);
+        info(p,"نام دستگاه",Build.DEVICE);
+        info(p,"نسخه اندروید",Build.VERSION.RELEASE);
+        info(p,"سطح API",String.valueOf(Build.VERSION.SDK_INT));
+        info(p,"شماره ساخت",Build.DISPLAY);
+        info(p,"معماری CPU",Arrays.toString(Build.SUPPORTED_ABIS));
+        info(p,"تعداد هسته‌های قابل مشاهده",String.valueOf(Runtime.getRuntime().availableProcessors()));
+        info(p,"RAM کل",human(totalRam()));
+        info(p,"فضای ذخیره‌سازی کل",human(storageTotal()));
+        info(p,"فضای خالی",human(storageFree()));
         content.addView(p);
     }
 
-    private void addPageTitle(String title) {
-        TextView heading = text(title, 23, BLUE, true);
-        heading.setGravity(Gravity.CENTER);
-        heading.setShadowLayer(dp(10), 0, 0, BLUE);
-        content.addView(heading);
+    private void showApps() {
+        pageTitle("برنامه‌های نصب‌شده", "برنامه‌های دارای آیکون اجرا");
+        PackageManager pm = getPackageManager();
+        List<ApplicationInfo> apps = new ArrayList<>();
+        try { for (ApplicationInfo ai : pm.getInstalledApplications(0)) if (pm.getLaunchIntentForPackage(ai.packageName) != null) apps.add(ai); }
+        catch (Exception ignored) {}
+        Collections.sort(apps, (a,b) -> String.valueOf(pm.getApplicationLabel(a)).compareToIgnoreCase(String.valueOf(pm.getApplicationLabel(b))));
+        content.addView(label("تعداد برنامه‌های قابل اجرا: " + apps.size(), 13, MUTED, true));
+        for (ApplicationInfo ai : apps) {
+            LinearLayout p = card();
+            p.addView(label(String.valueOf(pm.getApplicationLabel(ai)), 14, WHITE, true));
+            p.addView(label(ai.packageName, 10, MUTED, false));
+            LinearLayout buttons = new LinearLayout(this);
+            Button open = actionButton("اجرا", BLUE);
+            open.setOnClickListener(v -> { Intent i=pm.getLaunchIntentForPackage(ai.packageName); if(i!=null) startActivity(i); });
+            Button details = actionButton("اطلاعات برنامه", PURPLE);
+            details.setOnClickListener(v -> { Intent i=new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:"+ai.packageName)); startActivity(i); });
+            buttons.addView(open,new LinearLayout.LayoutParams(0,-2,1));
+            buttons.addView(details,new LinearLayout.LayoutParams(0,-2,1));
+            p.addView(buttons);
+            content.addView(p);
+        }
     }
 
-    private void addPanel(String heading, String body) {
-        LinearLayout p = panel();
-        p.addView(text(heading, 17, GOLD, true));
-        p.addView(text(body, 14, WHITE, false));
+    private void runSafeBoost() {
+        long before = folderSize(getCacheDir());
+        deleteContents(getCacheDir());
+        long after = folderSize(getCacheDir());
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("بررسی و بهینه‌سازی انجام شد")
+            .setMessage("کش اختصاصی برنامه بررسی شد.\nحجم کش پیش از عملیات: " + human(before) + "\nحجم پس از عملیات: " + human(after) + "\n\nاندروید مدیریت حافظه سایر برنامه‌ها را خودش انجام می‌دهد؛ هیچ برنامه‌ای به‌اجبار بسته نشد.")
+            .setPositiveButton("متوجه شدم", (d,w) -> render("home"))
+            .show();
+    }
+
+    private void feature(String icon,String title,String desc,int color,String page) {
+        LinearLayout p = card(); p.setOrientation(LinearLayout.HORIZONTAL); p.setGravity(Gravity.CENTER_VERTICAL);
+        TextView ic=label(icon,25,color,true); ic.setGravity(Gravity.CENTER); ic.setBackground(glass(48,color));
+        p.addView(ic,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        LinearLayout txt=new LinearLayout(this); txt.setOrientation(LinearLayout.VERTICAL); txt.setPadding(dp(12),0,0,0);
+        txt.addView(label(title,14,WHITE,true)); txt.addView(label(desc,11,MUTED,false));
+        p.addView(txt,new LinearLayout.LayoutParams(0,-2,1));
+        p.addView(label("›",26,color,true)); p.setOnClickListener(v->render(page));
         content.addView(p);
     }
 
-    private void addButton(String label, Runnable action) {
-        Button b = button(label);
-        b.setOnClickListener(v -> action.run());
-        content.addView(b);
+    private void section(String title,String sub) { space(8); content.addView(label(title,18,WHITE,true)); content.addView(label(sub,11,MUTED,false)); }
+    private void pageTitle(String title,String sub) { space(5); content.addView(label(title,22,WHITE,true)); content.addView(label(sub,12,MUTED,false)); space(8); }
+    private void addNote(String title,String body) { LinearLayout p=card(); p.addView(label(title,14,GOLD,true)); p.addView(label(body,12,WHITE,false)); content.addView(p); }
+    private void addActionCard(String title,String desc,String action) { LinearLayout p=card(); p.addView(label(title,14,WHITE,true)); p.addView(label(desc,11,MUTED,false)); Button b=actionButton("باز کردن تنظیمات",BLUE); b.setOnClickListener(v->{try{startActivity(new Intent(action));}catch(Exception e){startActivity(new Intent(Settings.ACTION_SETTINGS));}}); p.addView(b); content.addView(p); }
+    private void info(LinearLayout p,String k,String v) { TextView t=label(k+"\n"+v,13,WHITE,false); t.setPadding(0,dp(7),0,dp(7)); p.addView(t); View line=new View(this); line.setBackgroundColor(Color.argb(35,255,255,255)); p.addView(line,new LinearLayout.LayoutParams(-1,dp(1))); }
+
+    private void addMeter(LinearLayout parent,String name,int value,int color,String detail) {
+        LinearLayout row=new LinearLayout(this); row.setGravity(Gravity.CENTER_VERTICAL);
+        row.addView(label(name,12,WHITE,true),new LinearLayout.LayoutParams(0,-2,1));
+        row.addView(label(value+"%",12,color,true)); parent.addView(row);
+        ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(100); bar.setProgress(Math.max(0,Math.min(100,value)));
+        bar.setProgressTintList(android.content.res.ColorStateList.valueOf(color));
+        bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.argb(55,255,255,255)));
+        LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,dp(7)); bp.topMargin=dp(5); bp.bottomMargin=dp(3); parent.addView(bar,bp);
+        parent.addView(label(detail,10,MUTED,false)); space(8);
     }
 
-    private LinearLayout panel() {
-        LinearLayout p = new LinearLayout(this);
-        p.setOrientation(LinearLayout.VERTICAL);
-        p.setPadding(dp(17), dp(15), dp(17), dp(15));
-        p.setBackground(makeGradient(
-            new int[]{Color.argb(145, 22, 68, 112), Color.argb(100, 12, 35, 72)},
-            dp(22), dp(1), Color.argb(125, 115, 215, 255), dp(5), dp(5)
-        ));
-        p.setElevation(dp(5));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.setMargins(0, dp(10), 0, dp(5));
-        p.setLayoutParams(lp);
-        animateEntrance(p);
-        return p;
+    private void addBottomNav() {
+        LinearLayout nav=new LinearLayout(this); nav.setGravity(Gravity.CENTER); nav.setPadding(dp(5),dp(7),dp(5),dp(7));
+        nav.setBackground(gradient(new int[]{Color.rgb(16,25,48),Color.rgb(10,17,35)},dp(18),Color.argb(100,110,170,230)));
+        String[][] items={{"⌂","خانه","home"},{"◉","RAM","ram"},{"▤","پاک‌سازی","cleaner"},{"🎮","بازی","games"},{"▱","باتری","battery"}};
+        for(String[] item:items) {
+            LinearLayout cell=new LinearLayout(this); cell.setOrientation(LinearLayout.VERTICAL); cell.setGravity(Gravity.CENTER);
+            int c=currentPage.equals(item[2])?BLUE:MUTED;
+            cell.addView(label(item[0],19,c,true)); cell.addView(label(item[1],9,c,true));
+            cell.setOnClickListener(v->render(item[2])); nav.addView(cell,new LinearLayout.LayoutParams(0,dp(48),1));
+        }
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.setMargins(dp(10),dp(5),dp(10),dp(7)); root.addView(nav,lp);
     }
 
-    private Button button(String label) {
-        Button b = new Button(this);
-        b.setText(label);
-        b.setTextColor(Color.rgb(5, 22, 43));
-        b.setTextSize(14);
-        b.setTypeface(null, Typeface.BOLD);
-        b.setAllCaps(false);
-        b.setBackground(makeGradient(
-            new int[]{Color.rgb(100, 220, 255), Color.rgb(255, 222, 125)},
-            dp(18), dp(1), Color.argb(190, 255, 255, 255), dp(4), dp(4)
-        ));
-        b.setElevation(dp(4));
-        b.setOnTouchListener((view, event) -> {
-            if (event.getAction() == MotionEvent.ACTION_DOWN) {
-                view.animate().scaleX(0.97f).scaleY(0.97f).setDuration(90)
-                    .setInterpolator(new DecelerateInterpolator()).start();
-            } else if (event.getAction() == MotionEvent.ACTION_UP ||
-                       event.getAction() == MotionEvent.ACTION_CANCEL) {
-                view.animate().scaleX(1f).scaleY(1f).setDuration(150)
-                    .setInterpolator(new DecelerateInterpolator()).start();
-            }
-            return false;
-        });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.setMargins(0, dp(9), 0, dp(4));
-        b.setLayoutParams(lp);
-        animateEntrance(b);
+    private LinearLayout card() { LinearLayout p=new LinearLayout(this); p.setOrientation(LinearLayout.VERTICAL); p.setPadding(dp(15),dp(13),dp(15),dp(13)); p.setBackground(glass(20,BLUE)); p.setElevation(dp(3)); LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.setMargins(0,dp(7),0,dp(4)); p.setLayoutParams(lp); p.setAlpha(0f); p.setTranslationY(dp(8)); p.animate().alpha(1f).translationY(0).setDuration(260).setInterpolator(new DecelerateInterpolator()).start(); return p; }
+    private Button actionButton(String text,int accent) { Button b=new Button(this); b.setText(text); b.setAllCaps(false); b.setTextSize(12); b.setTypeface(null,Typeface.BOLD); b.setTextColor(Color.rgb(8,17,34)); b.setBackground(gradient(new int[]{accent,Color.rgb(170,220,255)},dp(14),Color.argb(100,255,255,255))); b.setPadding(dp(8),0,dp(8),0); return b; }
+    private TextView label(String s,int size,int color,boolean bold) { TextView t=new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(color); t.setGravity(Gravity.CENTER_VERTICAL); t.setTextDirection(View.TEXT_DIRECTION_LOCALE); if(bold)t.setTypeface(null,Typeface.BOLD); t.setPadding(0,dp(3),0,dp(3)); return t; }
+    private GradientDrawable glass(int radius,int accent) { return gradient(new int[]{Color.argb(205,30,48,78),Color.argb(175,15,27,51)},dp(radius),Color.argb(115,Color.red(accent),Color.green(accent),Color.blue(accent))); }
+    private GradientDrawable gradient(int[] colors,int radius,int stroke) { GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,colors); d.setCornerRadius(radius); if(stroke!=0)d.setStroke(dp(1),stroke); return d; }
+    private void space(int h) { View v=new View(this); content.addView(v,new LinearLayout.LayoutParams(1,dp(h))); }
+    private int dp(int n) { return (int)(n*getResources().getDisplayMetrics().density+0.5f); }
+    private long totalRam() { ActivityManager m=(ActivityManager)getSystemService(ACTIVITY_SERVICE); if(m==null)return 0; ActivityManager.MemoryInfo i=new ActivityManager.MemoryInfo();m.getMemoryInfo(i);return i.totalMem; }
+    private long availableRam() { ActivityManager m=(ActivityManager)getSystemService(ACTIVITY_SERVICE); if(m==null)return 0; ActivityManager.MemoryInfo i=new ActivityManager.MemoryInfo();m.getMemoryInfo(i);return i.availMem; }
+    private long storageTotal() { StatFs s=new StatFs(Environment.getDataDirectory().getPath()); return s.getBlockSizeLong()*s.getBlockCountLong(); }
+    private long storageFree() { StatFs s=new StatFs(Environment.getDataDirectory().getPath()); return s.getBlockSizeLong()*s.getAvailableBlocksLong(); }
+    private int percent(long value,long total) { return total<=0?0:(int)Math.max(0,Math.min(100,value*100/total)); }
+    private String human(long bytes) { if(bytes<0)return "نامشخص"; if(bytes>=1073741824L)return String.format(Locale.US,"%.2f GB",bytes/1073741824.0); if(bytes>=1048576L)return String.format(Locale.US,"%.1f MB",bytes/1048576.0); return String.format(Locale.US,"%.0f KB",bytes/1024.0); }
+    private long folderSize(File f) { if(f==null||!f.exists())return 0; if(f.isFile())return f.length(); long n=0; File[] files=f.listFiles(); if(files!=null)for(File x:files)n+=folderSize(x); return n; }
+    private void deleteContents(File f) { if(f==null||!f.exists())return; File[] files=f.listFiles(); if(files!=null)for(File x:files){ if(x.isDirectory())deleteContents(x); try{x.delete();}catch(Exception ignored){} } }
+
+    private static class Battery { int level=-1,temp=-1,voltage=-1; String status="نامشخص",health="نامشخص"; }
+    private Battery battery() {
+        Battery b=new Battery(); Intent i=registerReceiver(null,new IntentFilter(Intent.ACTION_BATTERY_CHANGED)); if(i==null)return b;
+        int level=i.getIntExtra(BatteryManager.EXTRA_LEVEL,-1), scale=i.getIntExtra(BatteryManager.EXTRA_SCALE,-1);
+        if(level>=0&&scale>0)b.level=level*100/scale;
+        b.temp=i.getIntExtra(BatteryManager.EXTRA_TEMPERATURE,-1); b.voltage=i.getIntExtra(BatteryManager.EXTRA_VOLTAGE,-1);
+        int st=i.getIntExtra(BatteryManager.EXTRA_STATUS,-1); if(st==BatteryManager.BATTERY_STATUS_CHARGING)b.status="در حال شارژ"; else if(st==BatteryManager.BATTERY_STATUS_FULL)b.status="کامل"; else if(st==BatteryManager.BATTERY_STATUS_DISCHARGING)b.status="در حال مصرف"; else if(st==BatteryManager.BATTERY_STATUS_NOT_CHARGING)b.status="شارژ نمی‌شود";
+        int h=i.getIntExtra(BatteryManager.EXTRA_HEALTH,-1); if(h==BatteryManager.BATTERY_HEALTH_GOOD)b.health="خوب"; else if(h==BatteryManager.BATTERY_HEALTH_OVERHEAT)b.health="بیش از حد گرم"; else if(h==BatteryManager.BATTERY_HEALTH_DEAD)b.health="پایان عمر گزارش‌شده"; else if(h==BatteryManager.BATTERY_HEALTH_COLD)b.health="سرد"; else if(h==BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE)b.health="ولتاژ بالا";
         return b;
-    }
-
-    private GradientDrawable makeGradient(int[] colors, float radius, int strokeWidth,
-                                          int strokeColor, int elevationX, int elevationY) {
-        GradientDrawable d = new GradientDrawable(
-            GradientDrawable.Orientation.TL_BR, colors);
-        d.setCornerRadius(radius);
-        if (strokeWidth > 0) d.setStroke(strokeWidth, strokeColor);
-        return d;
-    }
-
-    private void animateEntrance(View view) {
-        view.setAlpha(0f);
-        view.setTranslationY(dp(12));
-        view.animate().alpha(1f).translationY(0f).setDuration(380)
-            .setInterpolator(new DecelerateInterpolator()).start();
-    }
-
-    private TextView text(String value, int size, int color, boolean bold) {
-        TextView t = new TextView(this);
-        t.setText(value);
-        t.setTextSize(size);
-        t.setTextColor(color);
-        t.setGravity(Gravity.CENTER_VERTICAL);
-        t.setTextDirection(View.TEXT_DIRECTION_LOCALE);
-        if (bold) t.setTypeface(null, Typeface.BOLD);
-        t.setPadding(0, dp(4), 0, dp(4));
-        return t;
-    }
-
-    private String percentage(long value, long total) {
-        if (total <= 0) return "0";
-        return String.valueOf(Math.max(0, Math.min(100, value * 100 / total)));
-    }
-
-    private String formatSize(long bytes) {
-        if (bytes <= 0) return "نامشخص";
-        double gb = bytes / (1024.0 * 1024.0 * 1024.0);
-        if (gb >= 1) return String.format(Locale.US, "%.2f GB", gb);
-        double mb = bytes / (1024.0 * 1024.0);
-        return String.format(Locale.US, "%.0f MB", mb);
-    }
-
-    private int dp(int value) {
-        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
     }
 }

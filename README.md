@@ -1,8 +1,28 @@
-# Android Boost USB
+# Android Boost 2.0
 
-Prototype Android app (0.1.0) for device info, a basic suspicious-name scan, and safe optimization tips.
+ابزار فارسی و سبک برای مشاهده وضعیت گوشی و دسترسی سریع به ابزارهای مدیریتی اندروید.
 
-**Important:** This is not a malware antivirus. Name-based detections can be false positives; do not uninstall apps solely because they are flagged. The app does not automatically remove apps or modify system settings.
+## امکانات نسخه 2.0.0
+- داشبورد وضعیت RAM، فضای ذخیره‌سازی و باتری
+- نمایش جزئیات حافظه و درصد استفاده
+- بررسی فضای ذخیره‌سازی و پاک‌سازی فقط کش اختصاصی خود برنامه با تأیید کاربر
+- شناسایی بازی‌های نصب‌شده و اجرای آن‌ها
+- نمایش شارژ، دما، ولتاژ، وضعیت و سلامت گزارش‌شده باتری
+- اطلاعات سخت‌افزاری و نسخه سیستم‌عامل
+- فهرست برنامه‌های قابل اجرا و میانبر اطلاعات هر برنامه
+- رابط کاربری شیشه‌ای تیره با رنگ‌های آبی، بنفش و طلایی
 
-## Build
-The GitHub Actions workflow `.github/workflows/android-build.yml` builds a debug APK and uploads it as an artifact.
+## محدودیت‌های آگاهانه اندروید
+Android Boost بدون دسترسی سیستمی/روت، برنامه‌های دیگر را به‌اجبار متوقف نمی‌کند، کش خصوصی آن‌ها را حذف نمی‌کند و فرکانس CPU یا FPS را تغییر نمی‌دهد. بخش پاک‌سازی فقط کش خود Android Boost را حذف می‌کند. مدیریت سایر برنامه‌ها از صفحه تنظیمات رسمی اندروید انجام می‌شود. اطلاعات سلامت باتری نیز فقط در حد داده‌ای است که سازنده از API عمومی گزارش می‌کند.
+
+## ساخت APK
+هر push به هر شاخه و اجرای دستی GitHub Actions، APK دیباگ را می‌سازد و با نام `AndroidBoost-2.0.0-APK` به‌عنوان Artifact نگه می‌دارد.
+
+- Java 17
+- Android Gradle Plugin 8.7.3
+- Gradle 8.9
+- compileSdk / targetSdk 35
+- minSdk 23
+
+## شناسه برنامه
+`com.parsa.androidboost`
