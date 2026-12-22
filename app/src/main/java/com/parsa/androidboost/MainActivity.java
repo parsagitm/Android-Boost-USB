@@ -22,7 +22,7 @@ import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
     private static final int BLACK=Color.rgb(8,8,8), PANEL=Color.rgb(17,17,17), GREEN=Color.rgb(54,218,49), WHITE=Color.WHITE, GREY=Color.rgb(105,105,105), YELLOW=Color.rgb(255,190,0), ORANGE=Color.rgb(255,82,35), PINK=Color.rgb(232,26,105);
-    private LinearLayout root, body, tabBar;
+    private LinearLayout root, body, tabBar, tabContent;
     private String tab="games";
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private int ping=-1;
@@ -37,7 +37,7 @@ public class MainActivity extends Activity {
         root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(BLACK);setContentView(root);
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);
         body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(dp(15),dp(8),dp(15),dp(8));scroll.addView(body);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        header();dashboard();tabs();showTab();supporter();
+        header();dashboard();tabs();showTab();
     }
 
     private void header(){LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);TextView gear=txt("⚙",29,WHITE,true);gear.setGravity(Gravity.CENTER);gear.setOnClickListener(v->startActivity(new Intent(Settings.ACTION_SETTINGS)));r.addView(gear,new LinearLayout.LayoutParams(dp(54),dp(52)));TextView title=txt("DASHBOARD",25,WHITE,true);title.setGravity(Gravity.CENTER);r.addView(title,new LinearLayout.LayoutParams(0,dp(52),1));TextView refresh=txt("⟳",27,WHITE,true);refresh.setGravity(Gravity.CENTER);refresh.setOnClickListener(v->{draw();measurePing();});r.addView(refresh,new LinearLayout.LayoutParams(dp(42),dp(52)));body.addView(r);}
@@ -49,35 +49,56 @@ public class MainActivity extends Activity {
         storageValue=txt("Storage: "+gb(total-free)+" GB / "+gb(total)+" GB",15,WHITE,false);left.addView(storageValue);bar(left,storagePct,YELLOW);
         LinearLayout pingRow=new LinearLayout(this);pingRow.setGravity(Gravity.CENTER_VERTICAL);pingRow.addView(txt("Ping: ",15,WHITE,false));pingValue=txt(ping<0?"checking…":ping+" ms",15,WHITE,false);pingRow.addView(pingValue);left.addView(pingRow);bar(left,ping<0?45:Math.min(100,ping/3),ORANGE);
         Battery b=battery();LinearLayout tempRow=new LinearLayout(this);tempRow.setGravity(Gravity.CENTER_VERTICAL);tempRow.addView(txt("Temperature: ",15,WHITE,false));tempValue=txt(b.temp<0?"N/A":String.format(Locale.US,"%.1f °C",b.temp/10f),15,WHITE,false);tempRow.addView(tempValue);left.addView(tempRow);bar(left,b.temp<0?0:Math.min(100,Math.max(0,(b.temp-250)/25)),PINK);
-        wrap.addView(left,new LinearLayout.LayoutParams(0,dp(195),1));
-        ramRing=new RamRing(this);wrap.addView(ramRing,new LinearLayout.LayoutParams(dp(165),dp(195)));body.addView(wrap);
+        wrap.addView(left,new LinearLayout.LayoutParams(0,dp(170),1));
+        ramRing=new RamRing(this);wrap.addView(ramRing,new LinearLayout.LayoutParams(dp(145),dp(170)));body.addView(wrap);
         LinearLayout actions=new LinearLayout(this);actions.setGravity(Gravity.CENTER);Button gfx=outlineButton("GFX TOOL",WHITE);gfx.setOnClickListener(v->showGfxTool());Button ai=outlineButton("AI ANALYSIS",WHITE);ai.setOnClickListener(v->analysis());actions.addView(gfx,new LinearLayout.LayoutParams(0,dp(52),1));LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(0,dp(52),1);ap.leftMargin=dp(12);actions.addView(ai,ap);body.addView(actions);
     }
 
     private void bar(LinearLayout parent,int progress,int color){ProgressBar p=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);p.setMax(100);p.setProgress(Math.max(0,Math.min(100,progress)));p.setProgressTintList(android.content.res.ColorStateList.valueOf(color));p.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(GREY));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(7));lp.topMargin=dp(5);lp.bottomMargin=dp(13);parent.addView(p,lp);}
 
-    private void tabs(){tabBar=new LinearLayout(this);tabBar.setBackgroundColor(Color.rgb(0,0,0));body.addView(tabBar,new LinearLayout.LayoutParams(-1,dp(56)));}
-    private void showTab(){tabBar.removeAllViews();tabButton("BOOST CONFIGS","configs");tabButton("GAME LIST","games");if(tab.equals("games"))games();else configs();}
+    private void tabs(){tabBar=new LinearLayout(this);tabBar.setBackgroundColor(Color.rgb(0,0,0));body.addView(tabBar,new LinearLayout.LayoutParams(-1,dp(50)));tabContent=new LinearLayout(this);tabContent.setOrientation(LinearLayout.VERTICAL);body.addView(tabContent,new LinearLayout.LayoutParams(-1,-2));}
+    private void showTab(){tabBar.removeAllViews();tabContent.removeAllViews();tabButton("BOOST CONFIGS","configs");tabButton("GAME LIST","games");if(tab.equals("games"))games();else configs();}
     private void tabButton(String name,String id){LinearLayout c=new LinearLayout(this);c.setOrientation(LinearLayout.VERTICAL);c.setGravity(Gravity.CENTER);TextView t=txt(name,14,GREEN,true);c.addView(t);View line=new View(this);line.setBackgroundColor(tab.equals(id)?GREEN:Color.TRANSPARENT);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(3));lp.topMargin=dp(12);c.addView(line,lp);c.setOnClickListener(v->{tab=id;showTab();});tabBar.addView(c,new LinearLayout.LayoutParams(0,-1,1));}
 
-    private void games(){String selected=getSharedPreferences("boost",MODE_PRIVATE).getString("selected_game_name","");TextView prompt=txt(selected.isEmpty()?"Tap a game to manage and launch":"Selected game: "+selected,17,WHITE,false);LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,-2);pp.topMargin=dp(22);pp.bottomMargin=dp(18);body.addView(prompt,pp);
-        LinearLayout grid=new LinearLayout(this);grid.setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL);grid.setPadding(dp(4),dp(10),dp(4),dp(10));
-        LinearLayout add=gameTile(null,"Add Game",true);grid.addView(add,new LinearLayout.LayoutParams(dp(105),dp(130)));
-        List<ApplicationInfo> list=installedGames();int count=0;for(ApplicationInfo ai:list){if(count++>=12)break;grid.addView(gameTile(ai,label(ai),false),new LinearLayout.LayoutParams(dp(105),dp(130)));}
-        body.addView(grid);
-        if(list.isEmpty()){TextView empty=txt("No games detected. Tap Add Game to choose an installed app.",12,GREY,false);body.addView(empty);}
+    private void games(){String selected=getSharedPreferences("boost",MODE_PRIVATE).getString("selected_game_name","");TextView prompt=txt(selected.isEmpty()?"Tap a game to manage and launch":"Selected game: "+selected,17,WHITE,false);LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,-2);pp.topMargin=dp(22);pp.bottomMargin=dp(18);tabContent.addView(prompt,pp);
+        GridLayout grid=new GridLayout(this);grid.setColumnCount(3);grid.setAlignmentMode(GridLayout.ALIGN_BOUNDS);grid.setUseDefaultMargins(false);grid.setPadding(dp(2),dp(8),dp(2),dp(8));
+        addGridTile(grid,null,"Add App",true);
+        List<ApplicationInfo> list=installedLaunchableApps();int count=0;for(ApplicationInfo ai:list){if(count++>=60)break;addGridTile(grid,ai,label(ai),false);}
+        tabContent.addView(grid,new LinearLayout.LayoutParams(-1,-2));
+        if(list.isEmpty()){TextView empty=txt("No launchable apps were found. Check Android app visibility settings.",12,GREY,false);tabContent.addView(empty);}
+    }
+
+    private void addGridTile(GridLayout grid,ApplicationInfo ai,String name,boolean add){
+        LinearLayout tile=gameTile(ai,name,add);GridLayout.LayoutParams lp=new GridLayout.LayoutParams();lp.width=0;lp.height=dp(118);lp.columnSpec=GridLayout.spec(GridLayout.UNDEFINED,1f);lp.setMargins(dp(2),dp(3),dp(2),dp(3));grid.addView(tile,lp);
     }
 
     private LinearLayout gameTile(ApplicationInfo ai,String name,boolean add){LinearLayout tile=new LinearLayout(this);tile.setOrientation(LinearLayout.VERTICAL);tile.setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL);tile.setPadding(dp(4),dp(4),dp(4),dp(4));ImageView icon=new ImageView(this);if(add){TextView plus=txt("＋",45,GREEN,false);plus.setGravity(Gravity.CENTER);plus.setBackground(round(Color.TRANSPARENT,GREEN,dp(12),dp(2)));tile.addView(plus,new LinearLayout.LayoutParams(dp(78),dp(78)));tile.setOnClickListener(v->chooseGame());}else{try{icon.setImageDrawable(getPackageManager().getApplicationIcon(ai));}catch(Exception ignored){}icon.setScaleType(ImageView.ScaleType.FIT_CENTER);tile.addView(icon,new LinearLayout.LayoutParams(dp(70),dp(78)));tile.setOnClickListener(v->gameActions(ai));}TextView n=txt(name,12,Color.LTGRAY,false);n.setGravity(Gravity.CENTER);n.setMaxLines(2);tile.addView(n,new LinearLayout.LayoutParams(-1,dp(42)));return tile;}
 
     private void configs(){TextView prompt=txt("Choose a boost profile",17,WHITE,false);LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,-2);pp.topMargin=dp(22);body.addView(prompt,pp);config("BALANCED MODE","Recommended settings for everyday use.",GREEN);config("GAMING MODE","Open display and battery settings before gaming.",YELLOW);config("BATTERY MODE","Open battery saver and background limits.",PINK);config("PERFORMANCE TIPS","Review storage, memory and running apps.",ORANGE);}
-    private void config(String title,String desc,int color){LinearLayout p=panel();TextView t=txt(title,15,color,true);p.addView(t);p.addView(txt(desc,12,Color.LTGRAY,false));p.setOnClickListener(v->{if(title.startsWith("BATTERY"))openSettings(Settings.ACTION_BATTERY_SAVER_SETTINGS);else if(title.startsWith("GAMING"))openSettings(Settings.ACTION_DISPLAY_SETTINGS);else analysis();});body.addView(p);}
+    private void config(String title,String desc,int color){LinearLayout p=panel();TextView t=txt(title,15,color,true);p.addView(t);p.addView(txt(desc,12,Color.LTGRAY,false));p.setOnClickListener(v->{if(title.startsWith("BATTERY"))openSettings(Settings.ACTION_BATTERY_SAVER_SETTINGS);else if(title.startsWith("GAMING"))openSettings(Settings.ACTION_DISPLAY_SETTINGS);else analysis();});tabContent.addView(p);}
 
-    private void supporter(){LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(0,dp(8),0,dp(6));box.setBackgroundColor(Color.rgb(5,5,5));LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);TextView badge=txt("SUPPORTER",17,GREEN,true);badge.setPadding(dp(5),dp(2),dp(5),dp(2));badge.setBackground(round(Color.TRANSPARENT,GREEN,0,dp(2)));top.addView(badge);View spacer=new View(this);top.addView(spacer,new LinearLayout.LayoutParams(0,1,1));TextView upgrade=txt("Upgrade",15,Color.BLACK,false);upgrade.setGravity(Gravity.CENTER);upgrade.setBackground(round(Color.rgb(180,153,76),Color.rgb(180,153,76),dp(10),1));top.addView(upgrade,new LinearLayout.LayoutParams(dp(120),dp(34)));upgrade.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Android Boost Supporter").setMessage("Supporter features are not enabled yet. This version is free; no payment is collected.").setPositiveButton("OK",null).show());box.addView(top);TextView a=txt("Enjoy SUPPORTER exclusive privileges now!",14,WHITE,false);a.setGravity(Gravity.CENTER);box.addView(a);TextView b=txt("Unlimited booster and connection speed",14,GREEN,false);b.setGravity(Gravity.CENTER);box.addView(b);root.addView(box,new LinearLayout.LayoutParams(-1,-2));}
+    private void chooseGame(){
+        List<ApplicationInfo> apps=installedLaunchableApps();if(apps.isEmpty()){new AlertDialog.Builder(this).setMessage("No launchable apps were found on this device.").setPositiveButton("OK",null).show();return;}
+        String[] names=new String[apps.size()];for(int i=0;i<apps.size();i++)names[i]=label(apps.get(i));
+        android.widget.ArrayAdapter<String> adapter=new android.widget.ArrayAdapter<String>(this,android.R.layout.simple_list_item_1,names);
+        android.widget.EditText search=new android.widget.EditText(this);search.setSingleLine(true);search.setHint("Search installed apps");search.setTextColor(WHITE);search.setHintTextColor(GREY);search.setPadding(dp(12),dp(8),dp(12),dp(8));
+        android.widget.ListView listView=new android.widget.ListView(this);listView.setAdapter(adapter);
+        LinearLayout content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);content.addView(search,new LinearLayout.LayoutParams(-1,dp(52)));content.addView(listView,new LinearLayout.LayoutParams(-1,dp(390)));
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Choose an installed app").setView(content).setNegativeButton("Close",null).create();
+        listView.setOnItemClickListener((parent,view,position,id)->{String chosen=adapter.getItem(position);for(ApplicationInfo ai:apps){if(label(ai).equals(chosen)){gameActions(ai);break;}}dialog.dismiss();});
+        search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){adapter.getFilter().filter(s);}public void afterTextChanged(android.text.Editable e){}});
+        dialog.show();
+    }
 
-    private void chooseGame(){List<ApplicationInfo> apps=installedGames();if(apps.isEmpty()){new AlertDialog.Builder(this).setMessage("No launchable games were found.").setPositiveButton("OK",null).show();return;}String[] names=new String[apps.size()];for(int i=0;i<apps.size();i++)names[i]=label(apps.get(i));new AlertDialog.Builder(this).setTitle("Add a game").setItems(names,(d,w)->{ApplicationInfo ai=apps.get(w);Intent in=getPackageManager().getLaunchIntentForPackage(ai.packageName);if(in!=null)gameActions(ai);}).setNegativeButton("Cancel",null).show();}
-    private List<ApplicationInfo> installedGames(){ArrayList<ApplicationInfo> out=new ArrayList<>();try{for(ApplicationInfo ai:getPackageManager().getInstalledApplications(PackageManager.GET_META_DATA)){if(!ai.enabled||getPackageManager().getLaunchIntentForPackage(ai.packageName)==null)continue;boolean game=Build.VERSION.SDK_INT>=26&&ai.category==ApplicationInfo.CATEGORY_GAME;if(game||(ai.flags&ApplicationInfo.FLAG_SYSTEM)==0&&isLikelyGame(label(ai)))out.add(ai);}}catch(Exception ignored){}return out;}
-    private boolean isLikelyGame(String s){String n=s.toLowerCase(Locale.ROOT);return n.contains("call of duty")||n.contains("pubg")||n.contains("free fire")||n.contains("minecraft")||n.contains("racing")||n.contains("asphalt")||n.contains("game");}
+    private List<ApplicationInfo> installedLaunchableApps(){
+        ArrayList<ApplicationInfo> out=new ArrayList<>();try{for(ApplicationInfo ai:getPackageManager().getInstalledApplications(PackageManager.GET_META_DATA)){
+            if(!ai.enabled||getPackageManager().getLaunchIntentForPackage(ai.packageName)==null)continue;
+            if(ai.packageName.equals(getPackageName()))continue;
+            out.add(ai);
+        }}catch(Exception ignored){}
+        Collections.sort(out,(a,b)->label(a).compareToIgnoreCase(label(b)));return out;
+    }
+
     private String label(ApplicationInfo ai){try{return String.valueOf(getPackageManager().getApplicationLabel(ai));}catch(Exception e){return ai.packageName;}}
 
     private void showGfxTool(){
